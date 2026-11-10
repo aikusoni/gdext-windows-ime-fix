@@ -12,6 +12,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "ime_guard.h"
+#include "ime_caret.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -102,6 +103,7 @@ static void log_state(const char *why) {
 }
 
 static LRESULT CALLBACK probe_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+	if (fixing) update_ime_caret(hwnd, message, wparam, lparam);
 	switch (message) {
 		case WM_TIMER:
 			if (wparam == SELFTEST_LATER_TIMER) {
@@ -213,6 +215,7 @@ static void hook(void *userdata, int level) {
 	}
 	window = found;
 	godot_proc = (WNDPROC)SetWindowLongPtrW(window, GWLP_WNDPROC, (LONG_PTR)probe_proc);
+	if (fixing) install_ime_caret();
 	stamp();
 	fprintf(out, "HOOKED window=%p\n", (void *)window);
 	log_state("hook");
@@ -227,6 +230,7 @@ static void hook(void *userdata, int level) {
 static void unhook(void *userdata, int level) {
 	(void)userdata;
 	if (level != LEVEL_SCENE) return;
+	uninstall_ime_caret();
 	// Only ours to take back while nothing else stands in front of it.
 	if (window != NULL && IsWindow(window) && (WNDPROC)GetWindowLongPtrW(window, GWLP_WNDPROC) == probe_proc) {
 		SetWindowLongPtrW(window, GWLP_WNDPROC, (LONG_PTR)godot_proc);

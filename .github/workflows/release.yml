@@ -35,6 +35,14 @@ jobs:
           if (-not $env:VCVARS64) { throw 'Visual C++ x64 tools not found' }
           .\build.bat
 
+      - name: Test caret correction and import restoration
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $env:VCVARS64 = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC\Auxiliary\Build\vcvars64.bat'
+          if (-not $env:VCVARS64) { throw 'Visual C++ x64 tools not found' }
+          .\tests\test_caret.bat
+
       - name: Package and verify the add-on
         shell: pwsh
         run: |

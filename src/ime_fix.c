@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <stdint.h>
 #include "ime_guard.h"
+#include "ime_caret.h"
 
 // The stable part of Godot's gdextension_interface.h, written out so that no header has to be generated.
 typedef struct {
@@ -22,6 +23,7 @@ static WNDPROC godot_proc = NULL;
 static BOOL char_last = FALSE;
 
 static LRESULT CALLBACK fix_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+	update_ime_caret(hwnd, message, wparam, lparam);
 	switch (message) {
 		case WM_IME_STARTCOMPOSITION:
 			if (char_last) protect_committed_char(hwnd, godot_proc);
@@ -59,11 +61,13 @@ static void hook(void *userdata, int level) {
 	if (found == NULL) return;
 	window = found;
 	godot_proc = (WNDPROC)SetWindowLongPtrW(window, GWLP_WNDPROC, (LONG_PTR)fix_proc);
+	install_ime_caret();
 }
 
 static void unhook(void *userdata, int level) {
 	(void)userdata;
 	if (level != LEVEL_SCENE) return;
+	uninstall_ime_caret();
 	// Only ours to take back while nothing else stands in front of it.
 	if (window != NULL && IsWindow(window) && (WNDPROC)GetWindowLongPtrW(window, GWLP_WNDPROC) == fix_proc) {
 		SetWindowLongPtrW(window, GWLP_WNDPROC, (LONG_PTR)godot_proc);
